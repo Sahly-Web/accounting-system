@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سهلي حساب — سيستم محاسبة كامل</title>
+<meta name="description" content="سيستم محاسبة بالعربي: دليل حسابات، قيود يومية، فواتير ومصروفات، ميزان مراجعة وقوائم مالية — نسخة تجريبية من سهلي ويب.">
+<meta name="theme-color" content="#0D3B66">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="https://sahly-web.github.io/sahlyweb/#systems">
+    <span class="mark">س</span>
+    <span class="brandtxt"><b>سهلي حساب</b><i>سيستم محاسبة</i></span>
+  </a>
+  <nav class="switch" aria-label="تبديل بين السيستمات">
+    <a href="https://sahly-web.github.io/sales-system/">سيستم سيلز</a>
+    <a href="https://sahly-web.github.io/clinic-system/">سيستم عيادات</a>
+    <a href="./" class="on" aria-current="page">سيستم محاسبي</a>
+  </nav>
+  <div class="appbar-actions">
+    <button class="btn ghost sm" id="btnReset" type="button">إرجاع البيانات</button>
+    <a class="btn ghost sm" href="https://sahly-web.github.io/sahlyweb/">الموقع</a>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="side">
+    <nav id="nav" aria-label="أقسام السيستم">
+      <button class="navitem on" data-view="dash" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>
+        لوحة التحكم
+      </button>
+      <button class="navitem" data-view="accounts" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/></svg>
+        دليل الحسابات
+      </button>
+      <button class="navitem" data-view="journal" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>
+        قيود اليومية
+      </button>
+      <button class="navitem" data-view="invoices" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>
+        فواتير المبيعات
+      </button>
+      <button class="navitem" data-view="expenses" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3z"/><path d="M3 11h18"/><circle cx="17" cy="15" r="1.4"/></svg>
+        المصروفات
+      </button>
+      <button class="navitem" data-view="tb" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 5v14M4 10h16"/></svg>
+        ميزان المراجعة
+      </button>
+      <button class="navitem" data-view="reports" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 19v-6M12 19V9M16 19v-9M20 19v-4"/></svg>
+        التقارير المالية
+      </button>
+    </nav>
+    <div class="side-note">
+      <b>نسخة تجريبية</b>
+      قيد مزدوج حقيقي: كل فاتورة أو مصروف بيعمل قيد متوازن، والميزان بيتطابق دايمًا. البيانات محفوظة في المتصفح.
+    </div>
+  </aside>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
