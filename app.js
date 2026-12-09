@@ -228,6 +228,7 @@
     else if (view === 'tb') v.innerHTML = tbHTML(), wireTB();
     else if (view === 'vat') v.innerHTML = vatHTML(), wireVAT();
     else if (view === 'aging') v.innerHTML = agingHTML(), wireAging();
+    else if (view === 'creditors') v.innerHTML = creditorsHTML(), wireCreditors();
     else if (view === 'cash') v.innerHTML = cashHTML(), wireCash();
     else if (view === 'reports') v.innerHTML = reportsHTML(), wireReports();
   }
@@ -978,6 +979,67 @@
     drawCash();
     $('#cashMonths').addEventListener('change', function (e) { cashMonths = Number(e.target.value); drawCash(); });
   }
+
+  /* ===================== أعمار ديون الموردين ===================== */
+  function creditorBuckets() {
+    var now = new Date();
+    var rows = {}, tot = [0, 0, 0, 0];
+    db.expenses.filter(function (x) { return !x.paid; }).forEach(function (x) {
+      var days = Math.floor((now - new Date(x.date)) / 86400000);
+      var bi = days <= 30 ? 0 : (days <= 60 ? 1 : (days <= 90 ? 2 : 3));
+      var r = rows[x.contactId] || (rows[x.contactId] = { name: x.contactName, b: [0, 0, 0, 0], n: 0, docs: [] });
+      r.b[bi] = round2(r.b[bi] + (x.total || x.sub || 0));
+      r.n++;
+      r.docs.push(x);
+      tot[bi] = round2(tot[bi] + (x.total || x.sub || 0));
+    });
+    var list = Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) {
+      return sum(b.b, function (v) { return v; }) - sum(a.b, function (v) { return v; });
+    });
+    return { list: list, tot: tot, total: round2(sum(tot, function (v) { return v; })) };
+  }
+  function creditorsHTML() {
+    return pageHead('أعمار ديون الموردين', 'إحنا مدينين لمين، ومن كام يوم — نفس تقسيم ديون العملاء بس على الناحية التانية.',
+      '<span class="badge mute">' + dayKey(new Date()) + '</span>') +
+      '<div id="credBody"></div>';
+  }
+  function drawCreditors() {
+    var g = creditorBuckets();
+    var acc = db.accounts.filter(function (a) { return a.code === '2000'; })[0];
+    var gl = accBalance(acc.id);
+    var diff = round2(g.total - gl);
+    $('#credBody').innerHTML =
+      '<div class="kpis">' +
+      kpi('إجمالي المستحق للموردين', money(g.total), sum(g.list, function (r) { return r.n; }) + ' مستند مفتوح', true) +
+      kpi('متأخر أكتر من 90 يوم', money(g.tot[3]), 'لازم يتدفع أول') +
+      kpi('31 - 60 يوم', money(g.tot[1]), 'قرب ميعاده') +
+      kpi('رصيد الموردين في الدفاتر', money(gl), 'حساب 2000') +
+      '</div>' +
+      '<div class="card"><h3>المستحق حسب المورد</h3><div class="tw"><table><thead><tr><th>المورد</th><th class="num">0 - 30 يوم</th><th class="num">31 - 60</th><th class="num">61 - 90</th><th class="num">أكتر من 90</th><th class="num">الإجمالي</th></tr></thead><tbody>' +
+      (g.list.length ? g.list.map(function (r) {
+        return '<tr><td><b>' + esc(r.name) + '</b></td>' + r.b.map(function (v) {
+          return '<td class="num">' + (v ? money(v) : '—') + '</td>';
+        }).join('') + '<td class="num"><b>' + money(sum(r.b, function (v) { return v; })) + '</b></td></tr>';
+      }).join('') : '<tr><td colspan="6"><div class="empty">مفيش مستحقات للموردين — كل المصروفات مدفوعة</div></td></tr>') +
+      '</tbody><tfoot><tr><td><b>الإجمالي</b></td>' + g.tot.map(function (v) { return '<td class="num"><b>' + money(v) + '</b></td>'; }).join('') +
+      '<td class="num"><b>' + money(g.total) + '</b></td></tr></tfoot></table></div>' +
+      (Math.abs(diff) > 0.5 ? '<div class="hint" style="margin-top:10px">في الدفاتر رصيد الموردين ' + money(gl) + ' والفرق ' + money(diff) + ' راجع لقيود يومية على الحساب مش مربوطة بمستند معين.</div>' : '') +
+      '</div>' +
+      '<div class="card" style="margin-top:16px"><h3>المستندات المفتوحة</h3><div class="tw"><table><thead><tr><th>المستند</th><th>المورد</th><th>البيان</th><th>التاريخ</th><th class="num">عدد الأيام</th><th class="num">المبلغ</th></tr></thead><tbody>' +
+      (function () {
+        var all = [];
+        g.list.forEach(function (r) { r.docs.forEach(function (x) { all.push(x); }); });
+        all.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+        if (!all.length) return '<tr><td colspan="6"><div class="empty">—</div></td></tr>';
+        return all.map(function (x) {
+          var d = Math.floor((new Date() - new Date(x.date)) / 86400000);
+          return '<tr><td><b>' + esc(x.no) + '</b></td><td>' + esc(x.contactName) + '</td><td>' + esc(x.desc) + '</td>' +
+            '<td>' + fmtDate(x.date) + '</td><td class="num">' + d + '</td><td class="num"><b>' + money(x.total || x.sub) + '</b></td></tr>';
+        }).join('');
+      })() +
+      '</tbody></table></div></div>';
+  }
+  function wireCreditors() { drawCreditors(); }
 
   /* ---------- تشغيل ---------- */
   var loaded = load();
