@@ -10,13 +10,11 @@
   var db = null, view = 'dash', tab = 'pl';
 
   function uid(p) { return (p || 'x') + Math.random().toString(36).slice(2, 8); }
-  function money(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + CUR; }
-  function num(n, d) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function money(n) { return window.SA ? SA.money(n, 2) : (Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + CUR); }
+  function num(n, d) { return window.SA ? SA.num(n, d) : Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function T(s) { return (window.SA && SA.isEn()) ? SA.t(s) : s; }
   function dayKey(d) { var x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
-  function fmtDate(iso) {
-    var d = new Date(iso);
-    return d.getDate() + ' ' + ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][d.getMonth()] + ' ' + d.getFullYear();
-  }
+  function fmtDate(iso) { if (window.SA) return SA.date(iso); var d = new Date(iso); return d.getDate() + ' ' + ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][d.getMonth()] + ' ' + d.getFullYear(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -231,6 +229,7 @@
     else if (view === 'creditors') v.innerHTML = creditorsHTML(), wireCreditors();
     else if (view === 'cash') v.innerHTML = cashHTML(), wireCash();
     else if (view === 'reports') v.innerHTML = reportsHTML(), wireReports();
+    if (window.SA) SA.apply($('#view'));
   }
 
   /* ===================== لوحة التحكم ===================== */
@@ -398,7 +397,7 @@
       onOpen: function (ov) {
         $('#eDel', ov).addEventListener('click', function () {
           if (e.source !== 'manual') { toast('القيد ده جاي من فاتورة أو مصروف، امسح المستند نفسه', 'err'); return; }
-          if (!confirm('تمسح القيد ' + e.no + '؟')) return;
+          if (!confirm(T('تمسح القيد ' + e.no + '؟'))) return;
           db.entries = db.entries.filter(function (x) { return x.id !== e.id; });
           save(); closeModal(); render(); toast('تم مسح القيد');
         });
@@ -499,7 +498,6 @@
           '<td class="num">' + money(i.sub) + '</td><td class="num"><b>' + money(i.total) + '</b></td>' +
           '<td>' + (i.paid ? '<span class="badge">محصلة</span>' : '<span class="badge warn">آجل</span>') + '</td>' +
           '<td class="num" style="white-space:nowrap">' + (i.paid ? '' : '<button class="btn ghost sm" type="button" data-collect="' + i.id + '">تحصيل</button> ') +
-          '<button class="btn ghost sm" type="button" data-iprint="' + i.id + '">طباعة</button> ' +
           '<button class="btn ghost sm" type="button" data-ientry="' + i.id + '">القيد</button></td></tr>';
       }).join('') : '<tr><td colspan="8"><div class="empty">مفيش فواتير</div></td></tr>') + '</tbody></table></div>';
   }
@@ -508,12 +506,7 @@
     $('#iq').addEventListener('input', drawInvoices);
     $('#iAdd').addEventListener('click', invoiceForm);
     $('#iTable').addEventListener('click', function (e) {
-      var c = e.target.closest('[data-collect]'), en = e.target.closest('[data-ientry]'), ip = e.target.closest('[data-iprint]');
-      if (ip) {
-        var pinv = db.invoices.filter(function (x) { return x.id === ip.dataset.iprint; })[0];
-        if (pinv) printAccInvoice(pinv);
-        return;
-      }
+      var c = e.target.closest('[data-collect]'), en = e.target.closest('[data-ientry]');
       if (c) collect(c.dataset.collect);
       if (en) {
         var inv = db.invoices.filter(function (x) { return x.id === en.dataset.ientry; })[0];
@@ -524,7 +517,7 @@
   function collect(id) {
     var inv = db.invoices.filter(function (x) { return x.id === id; })[0];
     if (!inv) return;
-    if (!confirm('تحصيل ' + inv.no + ' بمبلغ ' + money(inv.total) + ' نقدية؟')) return;
+    if (!confirm(T('تحصيل ' + inv.no + ' بمبلغ ' + money(inv.total) + ' نقدية؟'))) return;
     var cash = db.accounts.filter(function (a) { return a.code === '1000'; })[0];
     var ar = db.accounts.filter(function (a) { return a.code === '1100'; })[0];
     db.entries.push({
@@ -610,8 +603,7 @@
         return '<tr><td><b>' + esc(x.no) + '</b></td><td>' + fmtDate(x.date) + '</td><td>' + esc(x.desc) + '</td><td>' + esc(a.name) + '</td>' +
           '<td>' + esc(x.contactName) + '</td><td class="num"><b>' + money(x.total) + '</b></td>' +
           '<td>' + (x.paid ? '<span class="badge">مدفوع</span>' : '<span class="badge warn">آجل</span>') + '</td>' +
-          '<td class="num" style="white-space:nowrap"><button class="btn ghost sm" type="button" data-xprint="' + x.id + '">طباعة</button> ' +
-          '<button class="btn ghost sm" type="button" data-xentry="' + x.id + '">القيد</button></td></tr>';
+          '<td class="num"><button class="btn ghost sm" type="button" data-xentry="' + x.id + '">القيد</button></td></tr>';
       }).join('') : '<tr><td colspan="8"><div class="empty">مفيش مصروفات</div></td></tr>') + '</tbody></table></div>';
   }
   function wireExpenses() {
@@ -619,12 +611,6 @@
     $('#xq').addEventListener('input', drawExpenses);
     $('#xAdd').addEventListener('click', expenseForm);
     $('#xTable').addEventListener('click', function (e) {
-      var xp = e.target.closest('[data-xprint]');
-      if (xp) {
-        var px = db.expenses.filter(function (y) { return y.id === xp.dataset.xprint; })[0];
-        if (px) printAccExpense(px);
-        return;
-      }
       var b = e.target.closest('[data-xentry]');
       if (b) {
         var x = db.expenses.filter(function (y) { return y.id === b.dataset.xentry; })[0];
@@ -1054,43 +1040,6 @@
   }
   function wireCreditors() { drawCreditors(); }
 
-
-  /* ===================== طباعة الفواتير والمستندات — كل المقاسات ===================== */
-  function accInvoiceDoc(inv) {
-    var e = inv.entryId ? db.entries.filter(function (x) { return x.id === inv.entryId; })[0] : null;
-    return pfDoc({
-      brand: db.company,
-      sub: 'فاتورة مبيعات — ضريبة قيمة مضافة ' + db.vatRate + '%',
-      no: inv.no,
-      date: fmtDate(inv.date),
-      meta: [['العميل', inv.contactName], ['الحالة', inv.paid ? 'محصلة' : 'آجل'], ['القيد', e ? e.no : '—']],
-      cols: [['الوصف'], ['قبل الضريبة', 'num'], ['الكمية', 'num'], ['الإجمالي', 'num']],
-      rows: [[[esc(inv.desc), 'k-nm'], [money(inv.sub), 'k-price num'], ['1', 'k-qty num'], [money(inv.sub), 'k-line num']]],
-      totals: [['الإجمالي قبل الضريبة', money(inv.sub)], ['ضريبة ' + db.vatRate + '%', money(inv.vat)], ['الإجمالي', money(inv.total), true]],
-      barcode: bcBlock(inv.no, 12),
-      foot: 'فاتورة تجريبية من سيستم سهلي حساب — ' + esc(db.company)
-    });
-  }
-  function printAccInvoice(inv) { pfOpen('فاتورة ' + inv.no, accInvoiceDoc(inv)); }
-
-  function accExpenseDoc(x) {
-    var a = accById(x.accId) || { name: '—' };
-    var e = x.entryId ? db.entries.filter(function (y) { return y.id === x.entryId; })[0] : null;
-    return pfDoc({
-      brand: db.company,
-      sub: 'مستند مصروف',
-      no: x.no,
-      date: fmtDate(x.date),
-      meta: [['المورد', x.contactName], ['الحساب', a.name], ['الحالة', x.paid ? 'مدفوع' : 'آجل'], ['القيد', e ? e.no : '—']],
-      cols: [['الوصف'], ['قبل الضريبة', 'num'], ['الكمية', 'num'], ['الإجمالي', 'num']],
-      rows: [[[esc(x.desc), 'k-nm'], [money(x.sub), 'k-price num'], ['1', 'k-qty num'], [money(x.sub), 'k-line num']]],
-      totals: [['الإجمالي قبل الضريبة', money(x.sub)], ['الضريبة', money(x.vat)], ['الإجمالي', money(x.total), true]],
-      barcode: bcBlock(x.no, 12),
-      foot: 'مستند تجريبي من سيستم سهلي حساب — ' + esc(db.company)
-    });
-  }
-  function printAccExpense(x) { pfOpen('مستند ' + x.no, accExpenseDoc(x)); }
-
   /* ---------- تشغيل ---------- */
   var loaded = load();
   db = loaded || seed();
@@ -1101,272 +1050,15 @@
     if (n && n.dataset.view) { view = n.dataset.view; render(); window.scrollTo(0, 0); }
   });
   $('#btnReset').addEventListener('click', function () {
-    if (!confirm('هترجع البيانات التجريبية الأصلية وتمسح أي تعديل. تمام؟')) return;
+    if (!confirm(T('هترجع البيانات التجريبية الأصلية وتمسح أي تعديل. تمام؟'))) return;
     db = seed(); save(); render(); toast('رجعت البيانات التجريبية');
   });
-  render();
-
-  /* ==========================================================
-     وحدة الباركود (Code 128) + الطباعة على كل مقاسات الورق
-     A4 / A5 / حراري 80mm / حراري 58mm — بدون أي مكتبة خارجية
-     ========================================================== */
-  var BCTAB = [
-    '11011001100',
-    '11001101100',
-    '11001100110',
-    '10010011000',
-    '10010001100',
-    '10001001100',
-    '10011001000',
-    '10011000100',
-    '10001100100',
-    '11001001000',
-    '11001000100',
-    '11000100100',
-    '10110011100',
-    '10011011100',
-    '10011001110',
-    '10111001100',
-    '10011101100',
-    '10011100110',
-    '11001110010',
-    '11001011100',
-    '11001001110',
-    '11011100100',
-    '11001110100',
-    '11101101110',
-    '11101001100',
-    '11100101100',
-    '11100100110',
-    '11101100100',
-    '11100110100',
-    '11100110010',
-    '11011011000',
-    '11011000110',
-    '11000110110',
-    '10100011000',
-    '10001011000',
-    '10001000110',
-    '10110001000',
-    '10001101000',
-    '10001100010',
-    '11010001000',
-    '11000101000',
-    '11000100010',
-    '10110111000',
-    '10110001110',
-    '10001101110',
-    '10111011000',
-    '10111000110',
-    '10001110110',
-    '11101110110',
-    '11010001110',
-    '11000101110',
-    '11011101000',
-    '11011100010',
-    '11011101110',
-    '11101011000',
-    '11101000110',
-    '11100010110',
-    '11101101000',
-    '11101100010',
-    '11100011010',
-    '11101111010',
-    '11001000010',
-    '11110001010',
-    '10100110000',
-    '10100001100',
-    '10010110000',
-    '10010000110',
-    '10000101100',
-    '10000100110',
-    '10110010000',
-    '10110000100',
-    '10011010000',
-    '10011000010',
-    '10000110100',
-    '10000110010',
-    '11000010010',
-    '11001010000',
-    '11110111010',
-    '11000010100',
-    '10001111010',
-    '10100111100',
-    '10010111100',
-    '10010011110',
-    '10111100100',
-    '10011110100',
-    '10011110010',
-    '11110100100',
-    '11110010100',
-    '11110010010',
-    '11011011110',
-    '11011110110',
-    '11110110110',
-    '10101111000',
-    '10100011110',
-    '10001011110',
-    '10111101000',
-    '10111100010',
-    '11110101000',
-    '11110100010',
-    '10111011110',
-    '10111101110',
-    '11101011110',
-    '11110101110',
-    '11010000100',
-    '11010010000',
-    '11010011100',
-    '1100011101011'
-  ];
-
-  function bcBits(v) {
-    v = String(v == null ? '' : v).replace(/[^\x20-\x7E]/g, '');
-    if (!v) return '';
-    var codes = [104], i, chk;
-    for (i = 0; i < v.length; i++) codes.push(v.charCodeAt(i) - 32);
-    chk = codes[0];
-    for (i = 1; i < codes.length; i++) chk += codes[i] * i;
-    codes.push(chk % 103);
-    codes.push(106);
-    var bits = '0000000000';
-    for (i = 0; i < codes.length; i++) bits += BCTAB[codes[i]];
-    return bits + '0000000000';
-  }
-
-  function bcSVG(v, hMm, cls) {
-    var bits = bcBits(v);
-    if (!bits) return '';
-    var n = bits.length, out = [], i, j;
-    for (i = 0; i < n; i++) {
-      if (bits.charAt(i) === '1') {
-        j = i;
-        while (j < n && bits.charAt(j) === '1') j++;
-        out.push('<rect x="' + i + '" y="0" width="' + (j - i) + '" height="100"/>');
-        i = j - 1;
-      }
-    }
-    return '<svg class="bcsvg ' + (cls || '') + '" viewBox="0 0 ' + n + ' 100" preserveAspectRatio="none" role="img" ' +
-      'aria-label="باركود ' + esc(v) + '" shape-rendering="crispEdges" style="height:' + (hMm || 12) + 'mm">' + out.join('') + '</svg>';
-  }
-
-  function bcBlock(v, hMm) {
-    if (!v) return '';
-    return '<div class="dbc">' + bcSVG(v, hMm || 12) + '<div class="cd">' + esc(v) + '</div></div>';
-  }
-
-  /* ---------- مستند طباعة عام ---------- */
-  function pfDoc(o) {
-    var head = '<div class="dhead"><div class="biz"><div class="nm">' + esc(o.brand) + '</div>' +
-      (o.sub ? '<div class="sm">' + o.sub + '</div>' : '') + '</div>' +
-      '<div class="dno"><b>' + esc(o.no) + '</b><div class="sm">' + esc(o.date) + '</div></div></div>';
-    var meta = (o.meta && o.meta.length) ? '<div class="dmeta">' + o.meta.map(function (m) {
-      return '<div><span>' + esc(m[0]) + ':</span> <b>' + esc(m[1]) + '</b></div>';
-    }).join('') + '</div>' : '';
-    var table = '<table class="dt"><thead><tr>' + o.cols.map(function (c) {
-      return '<th class="' + (c[1] || '') + '">' + esc(c[0]) + '</th>';
-    }).join('') + '</tr></thead><tbody>' + o.rows.map(function (r) {
-      return '<tr>' + r.map(function (c) { return '<td class="' + (c[1] || '') + '">' + c[0] + '</td>'; }).join('') + '</tr>';
-    }).join('') + '</tbody></table>';
-    var tot = '<div class="dtot">' + o.totals.map(function (t) {
-      return '<div class="r' + (t[2] ? ' big' : '') + '"><span>' + esc(t[0]) + '</span><b>' + esc(t[1]) + '</b></div>';
-    }).join('') + '</div>';
-    return head + meta + table + tot + (o.barcode || '') + (o.foot ? '<div class="dfoot">' + o.foot + '</div>' : '');
-  }
-
-  /* ---------- معاينة الطباعة ---------- */
-  var PF_FMTS = [], PF_FMT = '', PF_TITLE = '';
-
-  function pfStd() {
-    return [
-      { k: 'a4', label: 'A4 — فاتورة كاملة', w: 210, h: 297, m: 12, t: 'wide' },
-      { k: 'a5', label: 'A5 — صغيرة', w: 148, h: 210, m: 8, t: 'wide' },
-      { k: 't80', label: 'حراري 80mm', w: 80, h: 0, m: 3, t: 'thermal' },
-      { k: 't58', label: 'حراري 58mm', w: 58, h: 0, m: 2, t: 'thermal' }
-    ];
-  }
-
-  function pfKeys(e) {
-    if (e.key === 'Escape') pfClose();
-  }
-
-  function pfOpen(title, docHTML, formats) {
-    pfClose();
-    PF_FMTS = formats || pfStd();
-    PF_TITLE = title || 'طباعة';
-    var root = document.createElement('div');
-    root.id = 'printRoot';
-    root.className = 'on';
-    root.innerHTML = '<div id="printBar"><b>معاينة الطباعة</b>' +
-      PF_FMTS.map(function (f) {
-        return '<button type="button" class="fbtn" data-pf="' + f.k + '">' + esc(f.label) + '</button>';
-      }).join('') +
-      '<span class="sp"></span>' +
-      '<button type="button" class="fbtn go" id="pfGo">طباعة</button>' +
-      '<button type="button" class="x" id="pfX" aria-label="إغلاق">✕</button></div>' +
-      '<div class="paper"><div class="doc">' + docHTML + '</div></div>';
-    document.body.appendChild(root);
-    root.addEventListener('click', function (e) {
-      var f = e.target.closest('[data-pf]');
-      if (f) { pfSet(f.dataset.pf); return; }
-      if (e.target.closest('#pfGo')) { pfPrint(); return; }
-      if (e.target.closest('#pfX')) { pfClose(); }
+  if (window.SA) {
+    SA.init({ rerender: function () { render(); } });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.langbtn');
+      if (b) { e.preventDefault(); SA.toggle(); }
     });
-    document.addEventListener('keydown', pfKeys);
-    pfSet(PF_FMTS[0].k);
-    return root;
   }
-
-  function pfSet(k) {
-    var f = null, i;
-    for (i = 0; i < PF_FMTS.length; i++) { if (PF_FMTS[i].k === k) f = PF_FMTS[i]; }
-    if (!f) f = PF_FMTS[0];
-    PF_FMT = f.k;
-    var root = $('#printRoot');
-    if (!root) return;
-    var paper = $('.paper', root);
-    root.setAttribute('data-t', f.t || 'wide');
-    $$('#printBar .fbtn[data-pf]').forEach(function (b) { b.classList.toggle('on', b.dataset.pf === f.k); });
-    paper.style.width = f.w + 'mm';
-    paper.style.padding = f.m + 'mm';
-    paper.style.minHeight = f.h ? f.h + 'mm' : '0';
-    var h = f.h;
-    if (!h) {
-      var padPx = f.m * 2 * 96 / 25.4;
-      var inner = paper.scrollHeight - padPx;
-      h = Math.max(40, Math.ceil(inner * 25.4 / 96) + f.m * 2 + 3);
-      paper.style.minHeight = h + 'mm';
-    }
-    var st = $('#pfPage');
-    if (!st) { st = document.createElement('style'); st.id = 'pfPage'; document.head.appendChild(st); }
-    st.textContent = '@page{size:' + f.w + 'mm ' + h + 'mm;margin:' + f.m + 'mm}';
-    return { w: f.w, h: h, m: f.m };
-  }
-
-  function pfPrint() {
-    if (!PF_FMT) pfSet(PF_FMTS[0].k);
-    var old = document.title;
-    document.title = PF_TITLE;
-    document.body.classList.add('pf-on');
-    var back = function () {
-      document.body.classList.remove('pf-on');
-      document.title = old;
-      window.removeEventListener('afterprint', back);
-    };
-    window.addEventListener('afterprint', back);
-    window.print();
-    setTimeout(back, 1200);
-  }
-
-  function pfClose() {
-    var r = $('#printRoot');
-    if (r && r.parentNode) r.parentNode.removeChild(r);
-    var st = $('#pfPage');
-    if (st && st.parentNode) st.parentNode.removeChild(st);
-    document.body.classList.remove('pf-on');
-    document.removeEventListener('keydown', pfKeys);
-    document.documentElement.removeAttribute('data-pf');
-    PF_FMT = '';
-  }
-
+  render();
 })();
